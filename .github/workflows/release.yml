@@ -25,14 +25,31 @@ jobs:
           - arm-unknown-linux-musleabihf
           - aarch64-unknown-linux-gnu
           - aarch64-unknown-linux-musl
+          - mips-unknown-linux-musl
+          - mips64-unknown-linux-muslabi64
+          - mipsel-unknown-linux-musl
+          - mips64el-unknown-linux-muslabi64
 
     steps:
       - uses: actions/checkout@v5
       - uses: actions-rs/toolchain@v1
+        if: ${{ !startsWith(matrix.target, 'mips') }}
         with:
           toolchain: stable
           target: ${{ matrix.target }}
           override: true
+      - name: Set build-std and static linking flags
+        if: ${{ startsWith(matrix.target, 'mips') }}
+        run: |
+          target=$(echo "${{ matrix.target }}" | tr '[:lower:]-' '[:upper:]_')
+          env_var_key=CARGO_TARGET_${target}_RUSTFLAGS
+          echo "$env_var_key=-Z build-std -C target-feature=+crt-static" >> $GITHUB_ENV
+      - uses: actions-rs/toolchain@v1
+        if: ${{ startsWith(matrix.target, 'mips') }}
+        with:
+          toolchain: nightly
+          override: true
+          components: rust-src
       - uses: actions-rs/cargo@v1
         with:
           use-cross: true
@@ -44,43 +61,6 @@ jobs:
           mv client phantun_client
           mv server phantun_server
           zip phantun_${{ matrix.target }}.zip phantun_client phantun_server
-
-      - name: Upload Github Assets
-        uses: softprops/action-gh-release@v2
-        with:
-          files: target/${{ matrix.target }}/release/*.zip
-          prerelease: ${{ contains(github.ref, '-') }}
-          update_existing: true
-
-  build-mips-nightly:
-    runs-on: ubuntu-latest
-    env:
-      RUST_BACKTRACE: full
-    strategy:
-      matrix:
-        target:
-          - mips-unknown-linux-musl
-          - mips64-unknown-linux-muslabi64
-          - mipsel-unknown-linux-musl
-
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions-rs/toolchain@v1
-        with:
-          toolchain: nightly
-          override: true
-          components: rust-src
-      - uses: actions-rs/cargo@v1
-        with:
-          use-cross: true
-          command: build
-          args: --release --target ${{ matrix.target }} -Z build-std
-      - name: Rename artifacts and compress
-        run: |
-          cd target/${{ matrix.target }}/release
-          mv client phantun_client
-          mv server phantun_server
-          zip phantun_${{ matrix.target }}_nightly.zip phantun_client phantun_server
 
       - name: Upload Github Assets
         uses: softprops/action-gh-release@v2
