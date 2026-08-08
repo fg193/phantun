@@ -70,6 +70,8 @@ jobs:
           toolchain: nightly
           override: true
           components: rust-src
+      - name: Set RUSTFLAGS for static linking
+        run: echo "RUSTFLAGS=-C target-feature=+crt-static" >> $GITHUB_ENV
       - uses: actions-rs/cargo@v1
         with:
           use-cross: true
